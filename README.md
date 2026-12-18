@@ -24,4 +24,6 @@ javac --module-path lib --add-modules javafx.controls,javafx.fxml -d bin src\Tas
 3. Run:
 java --module-path lib --add-modules javafx.controls,javafx.fxml,javafx.base,javafx.graphics "-Djava.library.path=lib" "-Dprism.order=d3d" -cp bin TaskManagerApp
 
-
+### 📸 Screenshots
+![Dark Mode](dark-mode.png.png)
+![Light Mode](light-mode.png.png)
