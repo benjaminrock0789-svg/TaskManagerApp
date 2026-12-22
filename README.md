@@ -1,8 +1,10 @@
 # 📚 TaskManagerApp
-
 A JavaFX Student Task Manager to help students track assignments, quizzes, and projects — with deadline warnings so nothing is missed.
 
 Built by **Groupies Tech**
+
+## Live Demo
+Try the app here: [Student Task Manager](https://student-task-manager-by-groupies.netlify.app)
 
 ### ✨ Features
 - Add tasks with name, subject/module, type, and deadline
