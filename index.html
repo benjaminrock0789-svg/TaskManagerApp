@@ -21,14 +21,23 @@
   #warning { color: red; font-weight: bold; margin-top: 14px; }
   #progressWrap { background: #ddd; border-radius: 8px; height: 18px; margin-top: 8px; overflow: hidden; }
   #progressBar { background: #1e9e4a; height: 100%; width: 0%; transition: width .3s; }
-  .task { border: 1px solid #ccc; border-radius: 10px; padding: 12px; margin-top: 10px; }
+  .task { border: 1px solid #ccc; border-radius: 10px; padding: 12px; margin-top: 10px; cursor: pointer; transition: background .15s, border-color .15s; }
+  .task:hover { background: #dceeff; border-color: #00008b; color: #111; }
+  body.dark .task:hover { background: #33415e; border-color: #7aa2ff; color: #fff; }
+  .task.selected { background: #00008b; border-color: #00008b; color: white; }
+  .task.selected:hover { background: #00008b; color: white; }
+  body.dark .task.selected { background: #00008b; color: white; }
   .task.done { opacity: .55; text-decoration: line-through; }
+  .task.done.selected { opacity: 1; }
   .task.overdue { border-color: red; background: #fff0f0; }
   .task.today { border-color: orange; background: #fff7e6; }
   .task.soon { border-color: #e6c200; background: #fffde6; }
+  .task.overdue:hover, .task.today:hover, .task.soon:hover { background: #dceeff; }
   body.dark .task.overdue { background: #4a2222; }
   body.dark .task.today { background: #4a3a1a; }
   body.dark .task.soon { background: #44401a; }
+  body.dark .task.overdue:hover, body.dark .task.today:hover, body.dark .task.soon:hover { background: #33415e; }
+  .task.selected.overdue, .task.selected.today, .task.selected.soon { background: #00008b; color: white; }
   .task button { margin: 8px 6px 0 0; padding: 7px 12px; }
   .completeBtn { background: #1e9e4a; color: white; }
   .editBtn { background: #f2a900; color: white; }
@@ -88,6 +97,7 @@
 <script>
 let tasks = JSON.parse(localStorage.getItem("tasks") || "[]");
 let editingIndex = -1;
+let selectedIndex = -1;
 const $ = id => document.getElementById(id);
 
 function save() {
@@ -153,15 +163,20 @@ function render() {
     }
 
     const div = document.createElement("div");
-    div.className = "task" + (t.done ? " done" : "") + statusClass;
+    div.className = "task" + (t.done ? " done" : "") + statusClass
+                  + (i === selectedIndex ? " selected" : "");
+    div.onclick = () => {
+      selectedIndex = (selectedIndex === i) ? -1 : i;
+      render();
+    };
     div.innerHTML =
       `<b>${t.done ? "✓ " : ""}${t.type}: ${t.name}</b> [${t.subject}]<br>
        Due: ${t.deadline} ${statusText}<br>
-       <button class="completeBtn" onclick="completeTask(${i})">
+       <button class="completeBtn" onclick="event.stopPropagation(); completeTask(${i})">
          ${t.done ? "Undo" : "Mark Complete"}
        </button>
-       <button class="editBtn" onclick="editTask(${i})">Edit</button>
-       <button class="deleteBtn" onclick="deleteTask(${i})">Delete</button>`;
+       <button class="editBtn" onclick="event.stopPropagation(); editTask(${i})">Edit</button>
+       <button class="deleteBtn" onclick="event.stopPropagation(); deleteTask(${i})">Delete</button>`;
     $("taskList").appendChild(div);
   });
 }
@@ -174,6 +189,7 @@ function completeTask(i) {
 
 function deleteTask(i) {
   tasks.splice(i, 1);
+  selectedIndex = -1;
   save();
   render();
 }
