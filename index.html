@@ -19,12 +19,19 @@
   .row button { flex: 1; background: #e3e7f5; }
   body.dark .row button { background: #444; color: white; }
   #warning { color: red; font-weight: bold; margin-top: 14px; }
+  #progressWrap { background: #ddd; border-radius: 8px; height: 18px; margin-top: 8px; overflow: hidden; }
+  #progressBar { background: #1e9e4a; height: 100%; width: 0%; transition: width .3s; }
   .task { border: 1px solid #ccc; border-radius: 10px; padding: 12px; margin-top: 10px; }
   .task.done { opacity: .55; text-decoration: line-through; }
-  .task.urgent { border-color: red; background: #fff0f0; }
-  body.dark .task.urgent { background: #4a2222; }
+  .task.overdue { border-color: red; background: #fff0f0; }
+  .task.today { border-color: orange; background: #fff7e6; }
+  .task.soon { border-color: #e6c200; background: #fffde6; }
+  body.dark .task.overdue { background: #4a2222; }
+  body.dark .task.today { background: #4a3a1a; }
+  body.dark .task.soon { background: #44401a; }
   .task button { margin: 8px 6px 0 0; padding: 7px 12px; }
   .completeBtn { background: #1e9e4a; color: white; }
+  .editBtn { background: #f2a900; color: white; }
   .deleteBtn { background: #d93025; color: white; }
 </style>
 </head>
@@ -42,6 +49,9 @@
   <select id="type">
     <option>Assignment</option>
     <option>Exam</option>
+    <option>Midsem</option>
+    <option>Quiz</option>
+    <option>Project</option>
   </select>
 
   <label>Deadline:</label>
@@ -49,8 +59,21 @@
 
   <button id="addBtn">Add Task</button>
 
+  <label id="progressText">0 of 0 tasks complete</label>
+  <div id="progressWrap"><div id="progressBar"></div></div>
+
   <label>Filter by Subject:</label>
   <select id="filter"><option>All Subjects</option></select>
+
+  <label>Filter by Type:</label>
+  <select id="typeFilter">
+    <option>All Types</option>
+    <option>Assignment</option>
+    <option>Exam</option>
+    <option>Midsem</option>
+    <option>Quiz</option>
+    <option>Project</option>
+  </select>
 
   <div class="row">
     <button id="sortBtn">Sort by Deadline</button>
@@ -64,46 +87,106 @@
 
 <script>
 let tasks = JSON.parse(localStorage.getItem("tasks") || "[]");
+let editingIndex = -1;
 const $ = id => document.getElementById(id);
 
-function save() { localStorage.setItem("tasks", JSON.stringify(tasks)); }
+function save() {
+  localStorage.setItem("tasks", JSON.stringify(tasks));
+}
 
 function daysLeft(dateStr) {
-  const today = new Date(); today.setHours(0,0,0,0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const due = new Date(dateStr + "T00:00:00");
   return Math.round((due - today) / 86400000);
 }
 
 function render() {
+  tasks.sort((a, b) => a.deadline.localeCompare(b.deadline));
+
+  const doneCount = tasks.filter(t => t.done).length;
+  $("progressText").textContent =
+    doneCount + " of " + tasks.length + " tasks complete";
+  $("progressBar").style.width =
+    tasks.length ? (doneCount / tasks.length * 100) + "%" : "0%";
+
   const subjects = ["All Subjects", ...new Set(tasks.map(t => t.subject))];
   const current = $("filter").value;
-  $("filter").innerHTML = subjects.map(s => `<option>${s}</option>`).join("");
-  $("filter").value = subjects.includes(current) ? current : "All Subjects";
+  $("filter").innerHTML =
+    subjects.map(s => `<option>${s}</option>`).join("");
+  $("filter").value =
+    subjects.includes(current) ? current : "All Subjects";
 
   const filter = $("filter").value;
-  const shown = tasks.filter(t => filter === "All Subjects" || t.subject === filter);
+  const typeFilter = $("typeFilter").value;
+  const shown = tasks.filter(t =>
+    (filter === "All Subjects" || t.subject === filter) &&
+    (typeFilter === "All Types" || t.type === typeFilter)
+  );
 
   $("warning").innerHTML = tasks
-    .filter(t => !t.done && daysLeft(t.deadline) >= 0 && daysLeft(t.deadline) <= 2)
-    .map(t => `⚠ ${t.name} due in ${daysLeft(t.deadline)} day(s)!`)
+    .filter(t => !t.done && daysLeft(t.deadline) <= 2)
+    .map(t => {
+      const d = daysLeft(t.deadline);
+      if (d < 0) return `⚠ ${t.name} is OVERDUE!`;
+      if (d === 0) return `⚠ ${t.name} is due TODAY!`;
+      return `⚠ ${t.name} due in ${d} day(s)!`;
+    })
     .join("<br>");
 
   $("taskList").innerHTML = shown.length ? "" : "<p>No tasks yet.</p>";
+
   shown.forEach(t => {
     const i = tasks.indexOf(t);
     const d = daysLeft(t.deadline);
+    let statusClass = "";
+    let statusText = "";
+    if (!t.done && d < 0) {
+      statusClass = " overdue";
+      statusText = "<b style='color:red'>OVERDUE</b>";
+    } else if (!t.done && d === 0) {
+      statusClass = " today";
+      statusText = "<b style='color:orange'>DUE TODAY</b>";
+    } else if (!t.done && d <= 2) {
+      statusClass = " soon";
+      statusText = "<b>Due in " + d + " day(s)</b>";
+    }
+
     const div = document.createElement("div");
-    div.className = "task" + (t.done ? " done" : "") + (!t.done && d <= 2 ? " urgent" : "");
-    div.innerHTML = `<b>${t.done ? "✓ " : ""}${t.type}: ${t.name}</b> [${t.subject}]<br>
-      Due: ${t.deadline} ${!t.done && d < 0 ? "<b style='color:red'>OVERDUE</b>" : ""}<br>
-      <button class="completeBtn" onclick="completeTask(${i})">${t.done ? "Undo" : "Mark Complete"}</button>
-      <button class="deleteBtn" onclick="deleteTask(${i})">Delete</button>`;
+    div.className = "task" + (t.done ? " done" : "") + statusClass;
+    div.innerHTML =
+      `<b>${t.done ? "✓ " : ""}${t.type}: ${t.name}</b> [${t.subject}]<br>
+       Due: ${t.deadline} ${statusText}<br>
+       <button class="completeBtn" onclick="completeTask(${i})">
+         ${t.done ? "Undo" : "Mark Complete"}
+       </button>
+       <button class="editBtn" onclick="editTask(${i})">Edit</button>
+       <button class="deleteBtn" onclick="deleteTask(${i})">Delete</button>`;
     $("taskList").appendChild(div);
   });
 }
 
-function completeTask(i) { tasks[i].done = !tasks[i].done; save(); render(); }
-function deleteTask(i) { tasks.splice(i, 1); save(); render(); }
+function completeTask(i) {
+  tasks[i].done = !tasks[i].done;
+  save();
+  render();
+}
+
+function deleteTask(i) {
+  tasks.splice(i, 1);
+  save();
+  render();
+}
+
+function editTask(i) {
+  editingIndex = i;
+  $("taskName").value = tasks[i].name;
+  $("subject").value = tasks[i].subject;
+  $("type").value = tasks[i].type;
+  $("deadline").value = tasks[i].deadline;
+  $("addBtn").textContent = "Save Changes";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
 
 $("addBtn").onclick = () => {
   const name = $("taskName").value.trim();
@@ -111,17 +194,53 @@ $("addBtn").onclick = () => {
   const deadline = $("deadline").value;
   if (!name) return alert("Task name cannot be empty!");
   if (!deadline) return alert("Please select a deadline!");
-  tasks.push({ name, subject, type: $("type").value, deadline, done: false });
-  save(); render();
-  $("taskName").value = ""; $("subject").value = ""; $("deadline").value = "";
+
+  if (editingIndex >= 0) {
+    tasks[editingIndex].name = name;
+    tasks[editingIndex].subject = subject;
+    tasks[editingIndex].type = $("type").value;
+    tasks[editingIndex].deadline = deadline;
+    editingIndex = -1;
+    $("addBtn").textContent = "Add Task";
+  } else {
+    tasks.push({
+      name: name,
+      subject: subject,
+      type: $("type").value,
+      deadline: deadline,
+      done: false
+    });
+  }
+
+  save();
+  render();
+  $("taskName").value = "";
+  $("subject").value = "";
+  $("deadline").value = "";
 };
 
-$("sortBtn").onclick = () => { tasks.sort((a,b) => a.deadline.localeCompare(b.deadline)); save(); render(); };
-$("darkBtn").onclick = () => {
-  document.body.classList.toggle("dark");
-  $("darkBtn").textContent = document.body.classList.contains("dark") ? "☀️ Light Mode" : "🌙 Dark Mode";
+$("sortBtn").onclick = () => {
+  tasks.sort((a, b) => a.deadline.localeCompare(b.deadline));
+  save();
+  render();
 };
+
+function applyDark() {
+  const dark = localStorage.getItem("darkMode") === "yes";
+  document.body.classList.toggle("dark", dark);
+  $("darkBtn").textContent = dark ? "☀️ Light Mode" : "🌙 Dark Mode";
+}
+
+$("darkBtn").onclick = () => {
+  const dark = document.body.classList.contains("dark");
+  localStorage.setItem("darkMode", dark ? "no" : "yes");
+  applyDark();
+};
+
 $("filter").onchange = render;
+$("typeFilter").onchange = render;
+
+applyDark();
 render();
 </script>
 </body>
