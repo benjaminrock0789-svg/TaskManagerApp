@@ -96,13 +96,13 @@ function render() {
     div.className = "task" + (t.done ? " done" : "") + (!t.done && d <= 2 ? " urgent" : "");
     div.innerHTML = `<b>${t.done ? "✓ " : ""}${t.type}: ${t.name}</b> [${t.subject}]<br>
       Due: ${t.deadline} ${!t.done && d < 0 ? "<b style='color:red'>OVERDUE</b>" : ""}<br>
-      <button class="completeBtn" onclick="completeTask(${i})">Mark Complete</button>
+      <button class="completeBtn" onclick="completeTask(${i})">${t.done ? "Undo" : "Mark Complete"}</button>
       <button class="deleteBtn" onclick="deleteTask(${i})">Delete</button>`;
     $("taskList").appendChild(div);
   });
 }
 
-function completeTask(i) { tasks[i].done = true; save(); render(); }
+function completeTask(i) { tasks[i].done = !tasks[i].done; save(); render(); }
 function deleteTask(i) { tasks.splice(i, 1); save(); render(); }
 
 $("addBtn").onclick = () => {
